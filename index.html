@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de Rentabilidad · Método Carlos Devis — Mendoza</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root{
+    --verde:#1faa59; --amarillo:#e8a317; --rojo:#d64545;
+    --bg:#0e1318; --panel:#161d24; --panel2:#1f2832; --panel3:#27313c;
+    --line:#2b3744; --txt:#e7edf3; --muted:#8fa1b0; --accent:#3a8ee6; --accent2:#5aa8ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);-webkit-font-smoothing:antialiased}
+  #app{display:flex;height:100vh;overflow:hidden}
+  #mapwrap{flex:1;position:relative}
+  #map{height:100%}
+  #maptools{position:absolute;top:10px;left:50px;z-index:600;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .mt{background:rgba(22,29,36,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:8px;padding:4px;display:flex;gap:3px}
+  .mt button{background:transparent;color:var(--muted);border:none;border-radius:6px;padding:5px 9px;font-size:11.5px;cursor:pointer;transition:all .15s}
+  .mt button:hover{color:var(--txt)} .mt button.on{background:var(--accent);color:#fff;font-weight:600}
+  .mt .lab{color:var(--muted);font-size:10px;padding:5px 4px 5px 8px;align-self:center}
+  #panel{width:400px;min-width:400px;height:100%;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);scroll-behavior:smooth}
+  #panel::-webkit-scrollbar{width:9px} #panel::-webkit-scrollbar-thumb{background:var(--panel3);border-radius:5px}
+  .ph{padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:linear-gradient(180deg,var(--panel),rgba(22,29,36,.96));backdrop-filter:blur(6px);z-index:5}
+  .ph h1{font-size:16px;margin:0 0 3px} .ph .tag{color:var(--accent2)}
+  .ph p{font-size:11.5px;color:var(--muted);margin:0;line-height:1.4}
+  section{padding:14px 18px;border-bottom:1px solid var(--line)}
+  section h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 11px;display:flex;align-items:center;gap:7px}
+  section h2 .pill{background:var(--panel3);color:var(--accent2);border-radius:10px;padding:1px 8px;font-size:10px;letter-spacing:0;text-transform:none}
+  .filters label.lbl{display:block;font-size:11.5px;color:var(--muted);margin:9px 0 3px}
+  select,input[type=number]{width:100%;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font-size:13px;transition:border-color .2s,box-shadow .2s}
+  select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(58,142,230,.15)}
+  .chk{display:flex;align-items:center;gap:7px;font-size:12.5px;margin-top:9px;cursor:pointer}
+  .chk input{width:auto;accent-color:var(--accent)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .field{margin:10px 0}
+  .field label{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:var(--muted)}
+  .field label b{color:var(--txt);font-size:13px;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;margin-top:5px;accent-color:var(--accent);cursor:pointer}
+  .seg{display:flex;gap:5px;margin-top:5px}
+  .seg button{flex:1;background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:7px 4px;font-size:11.5px;cursor:pointer;transition:all .18s ease}
+  .seg button:hover{border-color:var(--accent)} .seg button.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  .result{background:var(--panel2);border-radius:10px;padding:13px;margin-top:13px}
+  .result h3{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:11px 0 5px} .result h3:first-child{margin-top:0}
+  .line{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
+  .line:last-child{border:none} .line b{font-variant-numeric:tabular-nums} .line.big{font-size:13.5px;padding-top:6px}
+  .verdict{text-align:center;font-weight:700;font-size:15px;padding:11px;border-radius:9px;margin:12px 0 0;transition:background .25s,color .25s}
+  .verdict.verde{background:rgba(31,170,89,.16);color:var(--verde);box-shadow:inset 0 0 0 1px rgba(31,170,89,.3)}
+  .verdict.amarillo{background:rgba(232,163,23,.16);color:var(--amarillo);box-shadow:inset 0 0 0 1px rgba(232,163,23,.3)}
+  .verdict.rojo{background:rgba(214,69,69,.16);color:var(--rojo);box-shadow:inset 0 0 0 1px rgba(214,69,69,.3)}
+  .scorebar{height:7px;border-radius:4px;background:var(--panel3);margin-top:7px;overflow:hidden}
+  .scorebar i{display:block;height:100%;border-radius:4px;transition:width .3s ease}
+  .checks{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+  .chip{font-size:10.5px;padding:3px 8px;border-radius:20px;background:var(--panel3);color:var(--muted);white-space:nowrap}
+  .chip.ok{background:rgba(31,170,89,.18);color:#7ee0a6} .chip.no{background:rgba(214,69,69,.16);color:#f1a3a3}
+  .cf-pos{color:var(--verde)} .cf-neg{color:var(--rojo)}
+  .muted{color:var(--muted)} .small{font-size:11px} .note{font-size:10.5px;color:var(--muted);margin-top:9px;line-height:1.5}
+  table{width:100%;border-collapse:collapse;font-size:11.5px}
+  th,td{text-align:right;padding:5px 5px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left} th{color:var(--muted);font-weight:600}
+  tbody tr{transition:background .15s} tbody tr:hover{background:var(--panel2);cursor:pointer}
+  td.y-hi{color:var(--verde);font-weight:600} td.y-mid{color:var(--amarillo)} td.y-lo{color:var(--rojo)}
+  .deal{display:flex;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer;transition:opacity .15s}
+  .deal:hover{opacity:.8} .deal .sc{flex:0 0 34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff}
+  .deal .info{flex:1;min-width:0} .deal .info .t{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .deal .info .s{font-size:10.5px;color:var(--muted)}
+  details{margin:8px 0;background:var(--panel2);border-radius:9px;overflow:hidden}
+  summary{padding:10px 12px;font-size:12.5px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  summary::-webkit-details-marker{display:none} summary::after{content:"+";color:var(--accent2);font-size:16px;transition:transform .25s}
+  details[open] summary::after{transform:rotate(45deg)}
+  .ref{padding:0 12px 12px;font-size:11.5px;line-height:1.6;color:#cdd8e2} .ref table{margin-top:4px} .ref b{color:#fff} .ref .src{color:var(--muted);font-size:10px}
+  .legend-row{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:5px 0}
+  .dot{width:13px;height:13px;border-radius:50%;flex:0 0 13px}
+  .dot.verde{background:var(--verde)} .dot.amarillo{background:var(--amarillo)} .dot.rojo{background:var(--rojo)}
+  .leaflet-popup-content-wrapper{border-radius:11px} .leaflet-popup-content{margin:12px 14px;font-size:12.5px;line-height:1.5;min-width:255px}
+  .pop-h{font-weight:700;font-size:13.5px;margin-bottom:3px;color:#111}
+  .pop-badge{display:inline-block;padding:1px 8px;border-radius:5px;font-size:11px;font-weight:700;color:#fff}
+  .pop-sc{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:700;color:#fff;background:#555;margin-left:4px}
+  .pop-row{display:flex;justify-content:space-between;border-top:1px solid #eee;padding:2px 0;color:#222}
+  .pop-esc{font-size:11px;margin-top:5px;color:#333;background:#f4f6f8;border-radius:6px;padding:5px 7px} .pop-esc b{color:#111}
+  .pop-reform{font-size:11px;margin-top:5px;color:#0a6b3b;background:#eafaf0;border-radius:6px;padding:5px 7px}
+  .pop-warn{color:#b06a00;font-size:10.5px;margin-top:5px}
+  .pop-link{display:inline-block;margin-top:8px;color:#2563eb;font-weight:600;text-decoration:none}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:7px;padding:6px 10px;font-size:11px;cursor:pointer;margin-top:8px;transition:background .18s,transform .1s}
+  .btn:hover{background:var(--accent2)} .btn:active{transform:scale(.97)}
+  #count{font-size:11px;color:var(--accent2)}
+  #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:700;color:var(--muted);font-size:13px}
+  @media(max-width:780px){#app{flex-direction:column}#panel{width:100%;min-width:0;height:48%;order:2}#mapwrap{height:52%}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div id="loading">Cargando propiedades…</div>
+    <div id="maptools">
+      <div class="mt">
+        <span class="lab">Capa</span>
+        <button data-layer="pins" class="on">Pines</button>
+        <button data-layer="heat">Calor</button>
+        <button data-layer="both">Ambos</button>
+      </div>
+      <div class="mt" id="metric-tools" style="display:none">
+        <span class="lab">Calor por</span>
+        <button data-metric="cap_rate" class="on">Cap rate neto</button>
+        <button data-metric="score">Score Devis</button>
+        <button data-metric="yield_bruto">Yield bruto</button>
+      </div>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="ph">
+      <h1>Mapa de Rentabilidad · <span class="tag">Método Devis</span></h1>
+      <p>Propiedades USD 40–80k de Mendoza con números reales (alquiler por comparables). <span id="count"></span></p>
+    </div>
+
+    <section class="filters">
+      <h2>Filtros</h2>
+      <div class="grid2">
+        <div><label class="lbl">Zona</label><select id="f-zona"><option value="">Todas</option></select></div>
+        <div><label class="lbl">Veredicto</label>
+          <select id="f-color"><option value="">Todos</option>
+            <option value="verde">🟢 Buen negocio</option>
+            <option value="amarillo">🟡 Borderline</option>
+            <option value="rojo">🔴 Pasar</option></select></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="f-apto"> Solo apto crédito</label>
+      <label class="chk"><input type="checkbox" id="f-desc"> Incluir "verde solo con descuento"</label>
+    </section>
+
+    <section>
+      <h2>🏆 Top negocios <span class="pill">por score Devis</span></h2>
+      <div id="top-deals"></div>
+    </section>
+
+    <section class="calc">
+      <h2>Calculadora Devis <span class="pill" id="calc-src">manual</span></h2>
+      <div class="field"><label>Precio de compra objetivo <b>USD <span id="v-precio">55.000</span></b></label>
+        <input type="range" id="c-precio" min="20000" max="120000" step="1000" value="55000"></div>
+      <div class="field"><label>Valor de mercado (comparable zona) <b>USD <span id="v-mkt">60.000</span></b></label>
+        <input type="range" id="c-mkt" min="20000" max="160000" step="1000" value="60000"></div>
+      <div class="field"><label>Alquiler mensual <b>USD <span id="v-alq">500</span></b></label>
+        <input type="range" id="c-alq" min="200" max="1500" step="10" value="500"></div>
+      <div class="field"><label>Expensas + impuestos/mes <b>USD <span id="v-exp">80</span></b></label>
+        <input type="range" id="c-exp" min="0" max="400" step="5" value="80"></div>
+
+      <div class="field"><label>Tipo de financiación</label>
+        <div class="seg" id="seg-fin">
+          <button data-fin="dueno" class="on">🤝 Dueño</button>
+          <button data-fin="banco">🏦 Banco</button>
+          <button data-fin="cash">💵 Contado</button>
+        </div></div>
+      <div class="field" id="wrap-ent"><label>Anticipo / entrada <b><span id="v-ent">10</span>% · USD <span id="v-ent-usd">5.500</span></b></label>
+        <input type="range" id="c-ent" min="0" max="100" step="5" value="10"></div>
+      <div class="field" id="wrap-tasa"><label>Interés anual <b><span id="v-tasa">2,0</span>%</b></label>
+        <input type="range" id="c-tasa" min="0" max="14" step="0.5" value="2"></div>
+      <div class="field" id="wrap-plazo"><label>Plazo <b><span id="v-plazo">10</span> años · <span id="v-cuotas">120</span> cuotas</b></label>
+        <input type="range" id="c-plazo" min="1" max="30" step="1" value="10"></div>
+
+      <div class="result">
+        <h3>Operación mensual</h3>
+        <div class="line"><span>Gastos op. (vac.5% + gest.10% + mant.)</span><b id="r-gastos">—</b></div>
+        <div class="line"><span>Alquiler neto</span><b id="r-neto">—</b></div>
+        <div class="line"><span>Cuota mensual</span><b id="r-cuota">—</b></div>
+        <div class="line big"><span><b>Cash flow mensual</b></span><b id="r-cf">—</b></div>
+
+        <h3>Costo de la propiedad financiada</h3>
+        <div class="line"><span>Monto financiado</span><b id="r-fin">—</b></div>
+        <div class="line"><span>Cuotas</span><b id="r-ncuotas">—</b></div>
+        <div class="line big"><span><b>Precio total pagado</b></span><b id="r-total">—</b></div>
+        <div class="line"><span>Sobrecosto (intereses)</span><b id="r-sobre">—</b></div>
+
+        <h3>Métricas de inversión</h3>
+        <div class="line"><span>Yield bruto / Cap rate neto</span><b id="r-yields">—</b></div>
+        <div class="line"><span>ROI sobre capital invertido</span><b id="r-roi">—</b></div>
+        <div class="line"><span>DSCR (cobertura de deuda)</span><b id="r-dscr">—</b></div>
+        <div class="line"><span>Descuento vs mercado</span><b id="r-desc">—</b></div>
+        <div class="line big"><span><b>Interés efectivo</b> (vs banco 7,5%)</span><b id="r-tir">—</b></div>
+
+        <div class="line big"><span><b>Score Devis</b></span><b id="r-score">—</b></div>
+        <div class="scorebar"><i id="r-scorebar"></i></div>
+        <div class="verdict" id="r-verdict">—</div>
+        <div class="checks" id="r-checks"></div>
+        <div class="note" id="r-note"></div>
+        <div class="note" id="r-sugerido"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Mercado por zona</h2>
+      <table id="zona-table">
+        <thead><tr><th>Zona</th><th>USD/m²</th><th>Alq.med</th><th>Cap</th><th>Score</th><th>🟢</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="note">Alquiler mediano = comparables reales por zona. Cap = rentabilidad neta promedio. Click = filtra.</div>
+    </section>
+
+    <section>
+      <h2>Leyenda</h2>
+      <div class="legend-row"><span class="dot verde"></span> Buen negocio — score ≥70 y pasa todos los filtros</div>
+      <div class="legend-row"><span class="dot amarillo"></span> Borderline — score 45–69</div>
+      <div class="legend-row"><span class="dot rojo"></span> Pasar — score &lt;45 o cash flow negativo</div>
+      <div class="note">Borde blanco = apto crédito. Alquiler <b>estimado por comparables reales</b> (no observado). Veredicto a precio pedido con banco a tasa real.</div>
+    </section>
+
+    <section>
+      <h2>📚 Método Carlos Devis <span class="pill">Taller de Bienes Raíces</span></h2>
+      <details open><summary>Criterios de compra (filtros duros)</summary>
+        <div class="ref"><table>
+          <tr><td>Rentabilidad bruta mínima</td><td><b>≥ 6%</b></td></tr>
+          <tr><td>Rentabilidad objetivo</td><td><b>10%</b> (acept. 8%)</td></tr>
+          <tr><td>Descuento sobre mercado</td><td><b>20–30%</b> abajo</td></tr>
+          <tr><td>Prueba ácida (cashflow)</td><td>arriendo cubre cuota+admin+imp.</td></tr>
+          <tr><td>Regla del 1%</td><td>renta ≥ <b>1%</b> del precio</td></tr>
+          <tr><td>Regla del apalancamiento</td><td>interés ≤ rentab. bruta</td></tr>
+          <tr><td>DSCR</td><td>mínimo <b>1,1</b></td></tr>
+        </table>
+        <div class="src">"La ganancia se hace cuando se compra, no cuando se vende." El deterioro cosmético es oportunidad: hacé los números. No te enamores.</div></div>
+      </details>
+      <details><summary>¿A cuánto comprar? — negociación</summary>
+        <div class="ref"><b>15%</b> abajo = partida · <b>30–40%</b> = buena oportunidad · <b>50–60%</b> = excepcional.<br>
+        Señales de dueño motivado: "me urge", herencias, divorcios, propiedad abandonada. El primero que da un número pierde.</div>
+      </details>
+      <details><summary>Anticipo y cuotas — dueño vs banco</summary>
+        <div class="ref"><table>
+          <tr><th>Vía</th><th>Anticipo</th><th>Interés</th><th>Plazo</th></tr>
+          <tr><td><b>Dueño</b></td><td>~10%</td><td>2–4%</td><td>5–30a (60–360 cuotas)</td></tr>
+          <tr><td><b>Banco</b></td><td>20–30%</td><td>fijo ≤7,5%</td><td>15–30a (180–360 cuotas)</td></tr>
+        </table><div class="src">Si la cuota ≤ alquiler neto, la propiedad se autofinancia. La financiación del dueño es la clave para empezar sin banco.</div></div>
+      </details>
+      <details><summary>Subir el yield (&gt;10%)</summary>
+        <div class="ref"><table>
+          <tr><td>Renta tradicional</td><td><b>6–10%</b></td></tr><tr><td>Co-living</td><td>~<b>18%</b></td></tr>
+          <tr><td>Airbnb (Superhost +22%)</td><td>alto</td></tr><tr><td>Remodelar y rentar</td><td>20%+</td></tr>
+        </table><div class="src">Por eso el mapa muestra el alquiler post-reforma: el upside de "alquimizar" una propiedad subvalorada.</div></div>
+      </details>
+    </section>
+  </aside>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+const VACANCIA=0.05, GESTION=0.10, MANTEN=0.01, CIERRE=0.06;
+const PRESET={dueno:{tasa:2,plazo:10,ent:10}, banco:{tasa:7.5,plazo:20,ent:25}, cash:{tasa:0,plazo:0,ent:100}};
+// escenario realista para score (igual que el build: banco con stress)
+const VFIN={tasa:10,plazo:20,ent:25}, CF_MARGEN=100;
+let finTipo='dueno', layerMode='pins', heatMetric='cap_rate';
+
+function cuotaM(cap,tasaA,plazoA){if(!plazoA||!cap)return 0;const n=plazoA*12,i=tasaA/100/12;return i===0?cap/n:cap*(i*Math.pow(1+i,n))/(Math.pow(1+i,n)-1);}
+// interés efectivo: ¿a qué tasa real equivale pagar `precio` financiado, comparado con el valor de mercado al contado?
+function tirMensual(valorMkt,entrada,pagoMes,meses){
+  const fin=valorMkt-entrada; if(meses<=0)return 0; if(fin<=0)return -1;
+  let lo=-0.03,hi=0.06;
+  for(let k=0;k<90;k++){const m=(lo+hi)/2;let pv=0;for(let t=1;t<=meses;t++)pv+=pagoMes/Math.pow(1+m,t);if(pv>fin)lo=m;else hi=m;}
+  return (lo+hi)/2;
+}
+const f=n=>"USD "+Math.round(n).toLocaleString("es-AR"), fmt=n=>Math.round(n).toLocaleString("es-AR");
+const colorHex=c=>c==='verde'?'#1faa59':c==='amarillo'?'#e8a317':'#d64545';
+const clamp=(x,lo,hi)=>Math.max(0,Math.min(1,(x-lo)/(hi-lo)));
+
+let DATA={propiedades:[]}, ZONAS={zonas:[]};
+const map=L.map('map',{preferCanvas:true,zoomControl:true}).setView([-32.92,-68.84],12);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',subdomains:'abcd',maxZoom:19}).addTo(map);
+const canvasR=L.canvas({padding:.5});
+const layerProps=L.layerGroup(), layerZonas=L.layerGroup().addTo(map);
+let heatLayer=null;
+
+function popupHtml(p){
+  const esc=p.escenarios.map(e=>{
+    const cls=e.cash_flow>=0?'cf-pos':'cf-neg';
+    const fin=e.key.startsWith('dueno')?`total <b>${f(e.total_pagado)}</b> (sobrec. ${f(e.sobrecosto)})`:`total ${f(e.total_pagado)}`;
+    return `<div class="pop-esc"><b>${e.label}</b><br>entrada ${f(e.entrada)} · ${e.n_cuotas} cuotas × ${f(e.cuota)}<br>${fin} · CF <b class="${cls}">${e.cash_flow>=0?'+':''}${f(e.cash_flow)}</b>/mes · DSCR ${e.dscr??'—'}</div>`;
+  }).join('');
+  const reform=p.alquiler_reforma>p.alquiler_actual?`<div class="pop-reform">🔧 Post-reforma podría alquilarse a <b>${f(p.alquiler_reforma)}</b>/mes (+${f(p.alquiler_reforma-p.alquiler_actual)}), reforma ~${f(p.reforma_costo)}.</div>`:'';
+  const descBadge=p.verde_con_descuento?`<div class="pop-warn">💡 No es negocio al precio pedido, pero SÍ comprando a precio Devis (~${f(p.precio_devis)}, 25% abajo).</div>`:'';
+  return `<div>
+    <div class="pop-h">${p.direccion||'(sin dirección)'}</div>
+    <span class="pop-badge" style="background:${colorHex(p.color)}">${p.etiqueta}</span>
+    <span class="pop-sc" style="background:${colorHex(p.color)}">Score ${p.score}</span>
+    <span class="muted" style="font-size:11px;color:#666"> · ${p.zona} · ${p.dorm} amb · ${p.tipo||''}</span>
+    <div style="margin-top:6px">
+      <div class="pop-row"><span>Precio</span><b>${f(p.precio_usd)}</b></div>
+      <div class="pop-row"><span>m² / USD-m²</span><b>${p.m2_cub||'—'} / ${p.usd_m2?fmt(p.usd_m2):'—'}</b></div>
+      <div class="pop-row"><span>Alquiler (${p.dorm} amb, esta zona)</span><b>${f(p.alquiler_actual)}/mes</b></div>
+      <div class="pop-row"><span>Yield bruto / Cap rate neto</span><b style="color:${colorHex(p.color)}">${p.yield_bruto}% / ${p.cap_rate}%</b></div>
+      <div class="pop-row"><span>Expensas${p.expensas_imputada?' (est.)':''} · Apto créd.</span><b>${f(p.expensas_usd)} · ${p.apto_credito===1?'✓':p.apto_credito===0?'✗':'?'}</b></div>
+      <div class="pop-row"><span>Cash flow banco real · Pasa estricto</span><b class="${p.cf_real>=0?'cf-pos':'cf-neg'}">${p.cf_real>=0?'+':''}${f(p.cf_real)} · ${p.pasa_estricto?'✓':'✗'}</b></div>
+    </div>
+    ${reform}${esc}${descBadge}
+    ${p.revisar?'<div class="pop-warn">⚠ Números demasiado buenos (cap '+p.cap_rate+'%): suele indicar precio anómalo, reforma mayor de la estimada o dato del aviso erróneo. VERIFICAR antes de entusiasmarse.</div>':''}
+    ${p.zona_remota?'<div class="pop-warn">📍 Fuera del Gran Mendoza (zona lejana): pocos comparables de alquiler, estimación de baja confianza.</div>':''}
+    ${p.m2_grande?'<div class="pop-warn">⚠ m² grande (quinta/lote): el alquiler escala solo hasta ~200 m². Verificá la superficie cubierta real.</div>':''}
+    ${p.lujan_warn?'<div class="pop-warn">⚠ Luján mezcla zonas premium/rural: alquiler estimado menos confiable.</div>':''}
+    ${p.geocode==='zona'?'<div class="pop-warn">📍 Ubicación aproximada (centroide de zona).</div>':''}
+    <button class="btn" onclick='loadCalc(${JSON.stringify({precio:p.precio_usd,alq:p.alquiler_actual,exp:p.expensas_usd,mkt:p.precio_devis?Math.round(p.precio_devis/0.75):p.precio_usd}).replace(/'/g,"&#39;")})'>Cargar en calculadora</button>
+    <a class="pop-link" href="${p.url}" target="_blank">Ver aviso en Argenprop →</a>
+  </div>`;
+}
+
+let filtered=[];
+function applyFilters(){
+  const fz=val('f-zona'),fc=val('f-color'),fa=document.getElementById('f-apto').checked,fd=document.getElementById('f-desc').checked;
+  filtered=DATA.propiedades.filter(p=>{
+    if(fz&&p.zona!==fz)return false;
+    if(fc&&p.color!==fc)return false;
+    if(fa&&p.apto_credito!==1)return false;
+    if(!fd&&p.color==='rojo'&&p.verde_con_descuento) {} // (no-op; descuento se resalta abajo)
+    return true;
+  });
+  document.getElementById('count').textContent=`${filtered.length} mostradas`;
+}
+
+function renderPins(){
+  layerProps.clearLayers();
+  filtered.forEach(p=>{
+    const m=L.circleMarker([p.lat,p.lon],{renderer:canvasR,radius:p.color==='verde'?8:6,
+      fillColor:colorHex(p.color),color:p.apto_credito===1?'#fff':colorHex(p.color),
+      weight:p.apto_credito===1?2:1,opacity:1,fillOpacity:p.color==='rojo'?.55:.9});
+    m.bindPopup(()=>popupHtml(p),{maxWidth:300});
+    m.on('mouseover',()=>m.setStyle({radius:11,fillOpacity:1}));
+    m.on('mouseout',()=>m.setStyle({radius:p.color==='verde'?8:6,fillOpacity:p.color==='rojo'?.55:.9}));
+    p._marker=m; m.addTo(layerProps);
+  });
+}
+function heatNorm(p){
+  if(heatMetric==='cap_rate')return clamp(p.cap_rate,2,12);
+  if(heatMetric==='score')return p.score/100;
+  return clamp(p.yield_bruto,4,18);
+}
+function renderHeat(){
+  if(heatLayer){map.removeLayer(heatLayer);heatLayer=null;}
+  const pts=filtered.map(p=>[p.lat,p.lon,Math.max(.08,heatNorm(p))]);
+  heatLayer=L.heatLayer(pts,{radius:28,blur:22,maxZoom:14,minOpacity:.25,
+    gradient:{0:'#3a4a8e',.4:'#4ec9b0',.65:'#e8d317',.85:'#e8861f',1:'#d64545'}});
+}
+function applyLayer(){
+  if(layerMode==='pins'||layerMode==='both'){renderPins();if(!map.hasLayer(layerProps))layerProps.addTo(map);}
+  else if(map.hasLayer(layerProps))map.removeLayer(layerProps);
+  if(layerMode==='heat'||layerMode==='both'){renderHeat();heatLayer.addTo(map);}
+  else if(heatLayer&&map.hasLayer(heatLayer))map.removeLayer(heatLayer);
+  document.getElementById('metric-tools').style.display=(layerMode==='heat'||layerMode==='both')?'flex':'none';
+}
+function refresh(){applyFilters();applyLayer();}
+
+function renderTopDeals(){
+  const top=DATA.propiedades.slice().sort((a,b)=>b.score-a.score).slice(0,8);
+  document.getElementById('top-deals').innerHTML=top.map((p,i)=>
+    `<div class="deal" data-i="${DATA.propiedades.indexOf(p)}">
+      <div class="sc" style="background:${colorHex(p.color)}">${p.score}</div>
+      <div class="info"><div class="t">${p.direccion||'(s/dir)'}</div>
+      <div class="s">${p.zona.replace(/-/g,' ')} · ${p.dorm}amb · ${f(p.precio_usd)} · cap ${p.cap_rate}% · cf ${p.cf_real>=0?'+':''}${f(p.cf_real)}</div></div>
+    </div>`).join('');
+  document.querySelectorAll('.deal').forEach(el=>el.onclick=()=>{
+    const p=DATA.propiedades[+el.dataset.i];
+    if(layerMode==='heat'){setLayer('both');}
+    map.flyTo([p.lat,p.lon],15,{duration:.8});
+    setTimeout(()=>p._marker&&p._marker.openPopup(),850);
+  });
+}
+function renderZonas(){
+  layerZonas.clearLayers();
+  const tb=document.querySelector('#zona-table tbody');tb.innerHTML='';
+  ZONAS.zonas.slice().sort((a,b)=>b.score_promedio-a.score_promedio).forEach(z=>{
+    const c=z.cap_promedio, cc=c>=8?'y-hi':c>=6?'y-mid':'y-lo';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${z.zona.replace(/-/g,' ').replace('mendoza','Ciudad')}</td><td>${z.venta_usd_m2?fmt(z.venta_usd_m2):'—'}</td><td>${z.alquiler_mediano||'—'}</td><td class="${cc}">${z.cap_promedio}%</td><td>${z.score_promedio}</td><td>${z.verdes}</td>`;
+    tr.onclick=()=>{document.getElementById('f-zona').value=z.zona;refresh();map.flyTo([z.lat,z.lon],13,{duration:.8});};
+    tb.appendChild(tr);
+    L.circle([z.lat,z.lon],{radius:1400,color:'#5a6b7a',weight:1,fillColor:'#3a8ee6',fillOpacity:Math.min(.04+z.cap_promedio/100,.3)})
+      .bindTooltip(`<b>${z.zona}</b><br>${z.n} props · cap ${z.cap_promedio}% · score ${z.score_promedio} · ${z.verdes}🟢`,{sticky:true}).addTo(layerZonas);
+  });
+}
+
+// ---- calculadora (rAF throttle, sin reflow flash) ----
+function loadCalc(d){
+  if(d.precio)setRange('c-precio',d.precio);
+  if(d.mkt)setRange('c-mkt',d.mkt);
+  if(d.alq)setRange('c-alq',d.alq);
+  if(d.exp!=null)setRange('c-exp',d.exp);
+  document.getElementById('calc-src').textContent='desde propiedad';
+  scheduleCalc();
+  document.querySelector('.calc').scrollIntoView({behavior:'smooth',block:'start'});
+}
+const val=id=>document.getElementById(id).value, setRange=(id,v)=>{document.getElementById(id).value=v;};
+const T=(id,v)=>{const e=document.getElementById(id);if(e.textContent!==v)e.textContent=v;};
+let rafPending=false;
+function scheduleCalc(){if(rafPending)return;rafPending=true;requestAnimationFrame(()=>{rafPending=false;calc();});}
+
+function setFin(t){
+  finTipo=t;document.querySelectorAll('#seg-fin button').forEach(b=>b.classList.toggle('on',b.dataset.fin===t));
+  const pr=PRESET[t];setRange('c-tasa',pr.tasa);setRange('c-plazo',pr.plazo||1);setRange('c-ent',pr.ent);
+  const cash=t==='cash';document.getElementById('wrap-tasa').style.display=cash?'none':'block';document.getElementById('wrap-plazo').style.display=cash?'none':'block';
+  scheduleCalc();
+}
+function calc(){
+  const precio=+val('c-precio'),mkt=+val('c-mkt'),alq=+val('c-alq'),exp=+val('c-exp');
+  let ent=+val('c-ent'),tasa=+val('c-tasa'),plazo=+val('c-plazo');
+  if(finTipo==='cash'){ent=100;tasa=0;plazo=0;}
+  T('v-precio',fmt(precio));T('v-mkt',fmt(mkt));T('v-alq',fmt(alq));T('v-exp',exp);
+  T('v-ent',ent);T('v-ent-usd',fmt(precio*ent/100));T('v-tasa',tasa.toLocaleString('es-AR'));T('v-plazo',plazo);T('v-cuotas',plazo*12);
+
+  const gastos=exp+alq*(VACANCIA+GESTION)+precio*MANTEN/12, neto=alq-gastos;
+  const financiado=precio*(1-ent/100), cu=cuotaM(financiado,tasa,plazo), cf=neto-cu;
+  const ncuotas=plazo*12, total=precio*ent/100+cu*ncuotas, sobre=total-precio;
+  const yieldB=precio?alq*12/precio*100:0, capRate=precio?neto*12/precio*100:0;
+  const capInv=precio*ent/100+precio*CIERRE, roi=capInv?cf*12/capInv*100:0;
+  const dscr=cu?neto/cu:null, desc=mkt?(mkt-precio)/mkt*100:0;
+  // escenario realista para score
+  const cuV=cuotaM(precio*(1-VFIN.ent/100),VFIN.tasa,VFIN.plazo), cfR=neto-cuV, dscrR=cuV?neto/cuV:99;
+
+  T('r-gastos',f(gastos));T('r-neto',f(neto));T('r-cuota',plazo?f(cu):'— (contado)');
+  setCF('r-cf',cf,'/mes');
+  T('r-fin',f(financiado));T('r-ncuotas',plazo?ncuotas+' × '+f(cu):'—');
+  T('r-total',plazo?f(total):f(precio));T('r-sobre',plazo?f(sobre):'USD 0');
+  T('r-yields',yieldB.toFixed(1)+'% / '+capRate.toFixed(1)+'%');T('r-roi',roi.toFixed(1)+'%');
+  T('r-dscr',dscr!=null?dscr.toFixed(2):'— (contado)');T('r-desc',desc.toFixed(1)+'%');
+  // interés efectivo vs banco (el secreto Devis: pagar el menor interés posible)
+  const tirEl=document.getElementById('r-tir');
+  if(finTipo==='cash'||!plazo){tirEl.textContent='— (contado)';tirEl.className='';}
+  else{
+    const tirM=tirMensual(mkt,precio*ent/100,cu,ncuotas);
+    const tirA=(Math.pow(1+tirM,12)-1)*100;
+    const gana=tirA<=7.5;
+    tirEl.textContent=tirA.toFixed(1)+'% '+(gana?'🟢 le ganás al banco':'🔴 peor que el banco');
+    tirEl.className=gana?'cf-pos':'cf-neg';
+  }
+
+  // score Devis (misma rúbrica que el build)
+  let score=20*clamp(yieldB,6,12)+25*clamp(capRate,5,9)+20*clamp(cfR,0,CF_MARGEN)+15*clamp(dscrR,1.0,1.3);
+  if(alq>=precio*0.01)score+=10; if(VFIN.tasa<=yieldB)score+=5;
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  const pasa=(yieldB>=10&&capRate>=8&&cfR>=0&&dscrR>=1.1&&alq>=precio*0.01);
+  let color=(score>=70&&pasa)?'verde':(cfR<0||score<45)?'rojo':'amarillo';
+  T('r-score',score+' / 100');
+  const sb=document.getElementById('r-scorebar');sb.style.width=score+'%';sb.style.background=colorHex(color);
+  const vEl=document.getElementById('r-verdict');vEl.className='verdict '+color;
+  vEl.textContent=color==='verde'?'🟢 BUEN NEGOCIO':color==='amarillo'?'🟡 BORDERLINE':'🔴 PASAR';
+
+  const checks=[['Rentab.≥10%',yieldB>=10],['Cap neto≥8%',capRate>=8],['Regla 1%',alq>=precio*0.01],
+    ['Interés≤yield',finTipo==='cash'||tasa<=yieldB],['Cash flow≥0',cf>=0],['DSCR≥1,1',dscr==null||dscr>=1.1],['Descuento≥20%',desc>=20]];
+  document.getElementById('r-checks').innerHTML=checks.map(([t,ok])=>`<span class="chip ${ok?'ok':'no'}">${ok?'✓':'✗'} ${t}</span>`).join('');
+
+  const note=document.getElementById('r-note');
+  if(finTipo==='dueno')note.textContent=cf>=0?`✓ Se autofinancia. Financiada por el dueño sale ${f(total)} (sobrecosto ${f(sobre)} en intereses).`:`✗ No se autofinancia: pondrías ${f(-cf)}/mes de tu bolsillo.`;
+  else if(finTipo==='cash')note.textContent='Sin cuota. El cash flow es el alquiler neto puro.';
+  else note.textContent='Hipotecario: cuota ≤ 30–40% del ingreso comprobado. UVA real pesa más por ajuste CER (el score usa tasa de stress 10%).';
+  document.getElementById('r-sugerido').textContent=`💡 A precio Devis (20–30% bajo mercado): comprar entre ${f(mkt*0.7)} y ${f(mkt*0.8)}.`;
+}
+function setCF(id,v,suf){const e=document.getElementById(id);e.textContent=(v>=0?'+':'')+f(v)+suf;e.className='';e.classList.add(v>=0?'cf-pos':'cf-neg');}
+
+// ---- eventos ----
+['c-precio','c-mkt','c-alq','c-exp','c-ent','c-tasa','c-plazo'].forEach(id=>document.getElementById(id).addEventListener('input',scheduleCalc));
+document.querySelectorAll('#seg-fin button').forEach(b=>b.addEventListener('click',()=>setFin(b.dataset.fin)));
+['f-zona','f-color','f-apto','f-desc'].forEach(id=>document.getElementById(id).addEventListener('change',refresh));
+function setLayer(mode){layerMode=mode;document.querySelectorAll('#maptools [data-layer]').forEach(b=>b.classList.toggle('on',b.dataset.layer===mode));applyLayer();}
+document.querySelectorAll('#maptools [data-layer]').forEach(b=>b.addEventListener('click',()=>setLayer(b.dataset.layer)));
+document.querySelectorAll('#maptools [data-metric]').forEach(b=>b.addEventListener('click',()=>{
+  heatMetric=b.dataset.metric;document.querySelectorAll('#maptools [data-metric]').forEach(x=>x.classList.toggle('on',x===b));applyLayer();}));
+
+Promise.all([
+  fetch('data/propiedades_map.json').then(r=>r.json()),
+  fetch('data/zonas_stats.json').then(r=>r.json())
+]).then(([d,z])=>{
+  DATA=d;ZONAS=z;
+  const sel=document.getElementById('f-zona');
+  [...new Set(d.propiedades.map(p=>p.zona))].sort().forEach(zn=>{const o=document.createElement('option');o.value=zn;o.textContent=zn.replace(/-/g,' ');sel.appendChild(o);});
+  renderZonas();renderTopDeals();refresh();setFin('dueno');
+  document.getElementById('loading').style.display='none';
+}).catch(e=>{document.getElementById('loading').textContent='Error cargando data — ¿corriste build_map_data.py?';console.error(e);});
+</script>
+</body>
+</html>
